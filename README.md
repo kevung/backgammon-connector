@@ -76,18 +76,18 @@ session (SSO, 2FA transparent). The extension holds its own token pair
 independently from the « Extensions connectées » screen. No session cookie is
 shared with gammongo.com.
 
-### ⚠ Known follow-up — `launchWebAuthFlow` redirect allowlist (server side)
+### `launchWebAuthFlow` redirect allowlist (server side)
 
 The connect flow uses `browser.identity.launchWebAuthFlow`, which **forces** the
-final redirect to `https://<extension-id>.chromiumapp.org/` on Chrome (and the
-Firefox equivalent) — **not** a `chrome-extension://` / `moz-extension://` URL.
+final redirect to `https://<extension-id>.chromiumapp.org/` on Chrome — **not** a
+`chrome-extension://` / `moz-extension://` URL.
 
-The gammonGo server's redirect allowlist (spec S3) currently accepts only
-`chrome-extension://`, `moz-extension://` and `http://localhost`. **Therefore
-this flow will not complete end-to-end until the server allowlist is extended to
-`https://*.chromiumapp.org/`** (and the Firefox equivalent). That is a **server
-follow-up**, tracked outside this repository. The client flow is implemented
-correctly and stays inert until the allowlist is widened.
+The gammonGo server accepts this redirect as of gammonGo#99: in dev/dogfood any
+`https://<id>.chromiumapp.org/` is allowed, and in production the exact published
+extension id is pinned via the server env `EXTENSION_OAUTH_CHROMIUMAPP_IDS`. So the
+**Chrome** flow completes end-to-end. **Firefox** uses a different redirect origin
+for `launchWebAuthFlow` — to be confirmed empirically and added to the server
+allowlist before the Firefox build ships (tracked with the A5 Heroes/Firefox work).
 
 ## Layout
 

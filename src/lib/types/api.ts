@@ -73,7 +73,7 @@ export interface components {
             code_challenge: string;
             /** @enum {string} */
             code_challenge_method: "S256";
-            /** @description URI de redirection de l'extension. Allowlist : chrome-extension://, moz-extension://, ou http://localhost | http://127.0.0.1 (dogfood). */
+            /** @description URI de redirection de l'extension. Allowlist : chrome-extension://, moz-extension://, https://<id>.chromiumapp.org/ (launchWebAuthFlow — id épinglé en prod via EXTENSION_OAUTH_CHROMIUMAPP_IDS), ou http://localhost | http://127.0.0.1 (dogfood). */
             redirect_uri: string;
             /** @description Opaque, renvoyé tel quel (anti-CSRF côté client). */
             state?: string;

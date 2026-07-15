@@ -37,16 +37,13 @@ async function errorCode(res: Response): Promise<string> {
 /**
  * OAuth2 Authorization Code + PKCE (S256) connect flow.
  *
- * ⚠ IMPORTANT — launchWebAuthFlow redirect URI (server follow-up required):
- * `browser.identity.launchWebAuthFlow` FORCES the final redirect to
- * `https://<extension-id>.chromiumapp.org/` (Chrome) or the Firefox
- * equivalent — NOT a `chrome-extension://` / `moz-extension://` URL. The
- * gammonGo server's redirect allowlist (spec S3) currently only accepts
- * `chrome-extension://`, `moz-extension://`, and `http://localhost`. So this
- * flow will only complete end-to-end once the server allowlist is EXTENDED to
- * `https://*.chromiumapp.org/` (and the Firefox equivalent). That is a server
- * follow-up, not part of this A1 socle. The client flow below is written
- * correctly and stays inert until the allowlist is widened.
+ * launchWebAuthFlow redirect URI: `browser.identity.launchWebAuthFlow` FORCES the
+ * final redirect to `https://<extension-id>.chromiumapp.org/` (Chrome) — NOT a
+ * `chrome-extension://` URL. The gammonGo server accepts this as of gammonGo#99
+ * (dev: any `*.chromiumapp.org`; prod: the id pinned via EXTENSION_OAUTH_CHROMIUMAPP_IDS),
+ * so the Chrome flow completes end-to-end. Firefox uses a different redirect origin
+ * here — to be confirmed and added to the server allowlist before the Firefox build
+ * ships (A5).
  */
 export async function connect(): Promise<void> {
   const verifier = randomVerifier();
