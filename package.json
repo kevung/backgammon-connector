@@ -1,0 +1,26 @@
+{
+  "name": "backgammon-connector",
+  "version": "0.1.0",
+  "description": "Backgammon Connector — browser extension that saves your own backgammon positions and matches from third-party platforms into your gammonGo library.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "wxt",
+    "dev:firefox": "wxt -b firefox",
+    "build": "wxt build",
+    "build:firefox": "wxt build -b firefox",
+    "compile": "wxt prepare && tsc --noEmit",
+    "gen:types": "openapi-typescript contract/extension-openapi.yaml -o src/lib/types/api.ts",
+    "test": "vitest run",
+    "postinstall": "wxt prepare"
+  },
+  "devDependencies": {
+    "@wxt-dev/module-svelte": "^2.0.5",
+    "openapi-typescript": "^7.13.0",
+    "svelte": "^5.56.5",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10",
+    "wxt": "^0.20.27"
+  }
+}

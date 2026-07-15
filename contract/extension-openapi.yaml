@@ -1,0 +1,212 @@
+openapi: 3.0.3
+info:
+  title: gammonGo — API Extension (Connector)
+  version: 0.1.0
+  description: >
+    Contrat des endpoints /api/extension/* consommés par l'extension navigateur
+    « Backgammon Connector » (ADR-0015). SOURCE DE VÉRITÉ des types TS générés côté
+    dépôt extension : ne pas réécrire les types à la main. Auth = OAuth2
+    Authorization Code + PKCE (S256). Tout est cross-origin et cookie-less côté
+    extension (Bearer) — sauf /auth/authorize, appelé par la page de consentement
+    (session web).
+    Couvre le socle A1 (S1..S5). Les captures (positions #93 / matchs #95) ne sont
+    PAS dans ce fichier.
+servers:
+  - url: https://api.gammongo.com
+    description: Production
+  - url: http://localhost:8080
+    description: Dev local
+paths:
+  /api/extension/auth/authorize:
+    post:
+      operationId: extensionAuthorize
+      summary: Émettre un code d'autorisation PKCE (page de consentement, session web)
+      description: >
+        Appelé par la page de consentement gammongo.com après connexion de
+        l'utilisateur. Même origine, authentifié par la session web ; garde la
+        protection CSRF. Renvoie un code d'autorisation à usage unique (durée 60 s)
+        que l'extension échange ensuite sur /auth/token.
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorizeRequest'
+      responses:
+        '200':
+          description: Code émis
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorizeResponse'
+        '400':
+          description: >
+            invalid_request (code_challenge vide) · invalid_code_challenge_method
+            (méthode ≠ S256) · invalid_redirect_uri (hors allowlist extension)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401':
+          description: Non authentifié
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/extension/auth/token:
+    post:
+      operationId: extensionToken
+      summary: Échange de token (authorization_code) ou refresh (refresh_token)
+      description: >
+        Endpoint OAuth2 token, cookie-less (le code PKCE ou le refresh token sont
+        dans le corps). Deux grants. authorization_code : valide le code, prouve la
+        possession du code_verifier (S256), vérifie le redirect_uri, usage unique.
+        refresh_token : rotation (l'ancien refresh est révoqué). Émet une paire de
+        tokens dont la session est étiquetée device="extension" (révocable dans
+        « Extensions connectées »).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/TokenAuthCodeRequest'
+                - $ref: '#/components/schemas/TokenRefreshRequest'
+              discriminator:
+                propertyName: grant_type
+      responses:
+        '200':
+          description: Paire de tokens émise
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '400':
+          description: >
+            invalid_request · unsupported_grant_type · invalid_code_challenge_method
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401':
+          description: >
+            invalid_code · code_expired · invalid_code_verifier ·
+            redirect_uri_mismatch · code_already_used · invalid_refresh_token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/extension/me:
+    get:
+      operationId: extensionMe
+      summary: État de session et statut de licence
+      description: >
+        Renvoie l'identité et le statut de licence de l'utilisateur courant. Pas de
+        quota métré : is_premium est un portail (biblio privée), la publication et
+        l'export local ne dépendent pas de ce drapeau.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          description: Non authentifié
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Access token émis par /auth/token, dans l'en-tête Authorization.
+    webSession:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: Session web gammongo.com (page de consentement uniquement).
+  schemas:
+    AuthorizeRequest:
+      type: object
+      required: [code_challenge, code_challenge_method, redirect_uri]
+      properties:
+        code_challenge:
+          type: string
+          description: BASE64URL(SHA256(code_verifier)), sans padding (PKCE S256).
+        code_challenge_method:
+          type: string
+          enum: [S256]
+        redirect_uri:
+          type: string
+          description: >
+            URI de redirection de l'extension. Allowlist : chrome-extension://,
+            moz-extension://, ou http://localhost | http://127.0.0.1 (dogfood).
+        state:
+          type: string
+          description: Opaque, renvoyé tel quel (anti-CSRF côté client).
+    AuthorizeResponse:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          description: Code d'autorisation à usage unique, valide 60 s.
+        state:
+          type: string
+    TokenAuthCodeRequest:
+      type: object
+      required: [grant_type, code, code_verifier, redirect_uri]
+      properties:
+        grant_type:
+          type: string
+          enum: [authorization_code]
+        code:
+          type: string
+        code_verifier:
+          type: string
+          description: Le verifier PKCE original (43–128 caractères non réservés).
+        redirect_uri:
+          type: string
+          description: Doit être identique à celui passé à /auth/authorize.
+    TokenRefreshRequest:
+      type: object
+      required: [grant_type, refresh_token]
+      properties:
+        grant_type:
+          type: string
+          enum: [refresh_token]
+        refresh_token:
+          type: string
+    TokenPair:
+      type: object
+      required: [access_token, refresh_token, expires_in]
+      properties:
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+          description: Nouveau refresh token (rotation) ; stocker en chrome.storage.local.
+        expires_in:
+          type: integer
+          description: Durée de vie de l'access token, en secondes.
+    Me:
+      type: object
+      required: [username, license_status, is_premium]
+      properties:
+        username:
+          type: string
+        license_status:
+          type: string
+          description: free | trialing | active | canceled | past_due (statut du jour).
+        is_premium:
+          type: boolean
+          description: Portail biblio privée. N'affecte ni publication ni export local.
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: Code d'erreur snake_case (voir descriptions des réponses).
